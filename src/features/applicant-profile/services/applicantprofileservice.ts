@@ -6,12 +6,19 @@ export class ApplicantProfileService {
         return ApplicantProfile.findOne({ where: { userId } });
     }
 
-    async save(userId: number, input: ApplicantProfileInput): Promise<ApplicantProfile> {
-        const [profile] = await ApplicantProfile.findOrCreate({
+    async save(
+        userId: number,
+        input: Partial<ApplicantProfileInput>,
+    ): Promise<ApplicantProfile> {
+        const [profile, created] = await ApplicantProfile.findOrCreate({
             where: { userId },
             defaults: { userId, ...input },
         });
-        if (!profile.isNewRecord) await profile.update(input);
+
+        if (!created && Object.keys(input).length > 0) {
+            await profile.update(input);
+        }
+
         return profile;
     }
 }

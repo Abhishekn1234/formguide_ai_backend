@@ -7,3 +7,8 @@ export enum ApplicationStatus {
     APPROVED = "approved",
     REJECTED = "rejected",
 }
+
+export const EDITABLE_APPLICATION_STATUSES: readonly ApplicationStatus[] = [
+    ApplicationStatus.DRAFT,
+    ApplicationStatus.NEEDS_CORRECTION,
+];

@@ -3,20 +3,16 @@ import type {
     ApplicationData,
     ApplicationUpdateInput,
 } from "../dto/application";
-
-const recordOf = (value: unknown): Record<string, unknown> | null => {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    return value as Record<string, unknown>;
-};
+import { parseRecord } from "../../common/validation/parseobject";
 
 const parseApplicationData = (value: unknown): ApplicationData | null => {
-    const data = recordOf(value);
+    const data = parseRecord(value);
     if (!data) return null;
     return data;
 };
 
 export const parseApplicationCreate = (body: unknown): ApplicationCreateInput | null => {
-    const input = recordOf(body);
+    const input = parseRecord(body);
     if (
         !input ||
         Object.keys(input).some((key) => !["applicationTypeId", "data"].includes(key)) ||
@@ -34,7 +30,7 @@ export const parseApplicationCreate = (body: unknown): ApplicationCreateInput | 
 };
 
 export const parseApplicationUpdate = (body: unknown): ApplicationUpdateInput | null => {
-    const input = recordOf(body);
+    const input = parseRecord(body);
     if (
         !input ||
         Object.keys(input).length !== 1 ||

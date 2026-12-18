@@ -44,7 +44,7 @@ export const authenticate = protect;
 
 export const authorizeRoles = (...allowedRoles: UserRole[]) =>
     (req: AuthRequest, res: Response, next: NextFunction): void => {
-        const user = req.user ?? res.locals.authUser as AuthenticatedUser | undefined;
+        const user = req.user ?? (res.locals.authUser as AuthenticatedUser | undefined);
         if (!user) {
             res.status(401).json({ message: "Not authenticated" });
             return;
@@ -59,3 +59,6 @@ export const authorizeRoles = (...allowedRoles: UserRole[]) =>
 
 export const requireAdmin = authorizeRoles(UserRole.ADMIN);
 export const requireApplicant = authorizeRoles(UserRole.APPLICANT);
+export const requireReviewer = authorizeRoles(UserRole.REVIEWER);
+export const requireReviewerOrAdmin = authorizeRoles(UserRole.REVIEWER, UserRole.ADMIN);
+export const requireStaff = authorizeRoles(UserRole.REVIEWER, UserRole.ADMIN);

@@ -1,10 +1,14 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { UserRole } from "../../common/userroles";
-import type { AuthenticatedUser, User } from "../dto/user";
+import { parseEnumValue } from "../../common/validation/parseenum";
+import type { AuthenticatedUser } from "../dto/user";
 import type { TokenPayload, TokenType } from "../dto/tokenpayload";
 
 const ACCESS_TTL_SECONDS = 15 * 60;
 const REFRESH_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+export const accessTokenTtlSeconds = ACCESS_TTL_SECONDS;
+export const refreshTokenTtlSeconds = REFRESH_TTL_SECONDS;
 
 const getSecret = (type: TokenType): string => {
     const name = type === "access" ? "ACCESS_TOKEN_SECRET" : "REFRESH_TOKEN_SECRET";
@@ -39,15 +43,21 @@ const verify = (token: string, expectedType: TokenType): TokenPayload | null => 
             alg?: string;
             typ?: string;
         };
-        const payload = JSON.parse(Buffer.from(bodyPart, "base64url").toString("utf8")) as TokenPayload;
+        const payload = JSON.parse(
+            Buffer.from(bodyPart, "base64url").toString("utf8"),
+        ) as TokenPayload;
+
         if (
             header.alg !== "HS256" ||
             header.typ !== "JWT" ||
             payload.typ !== expectedType ||
             typeof payload.sub !== "string" ||
+            typeof payload.email !== "string" ||
+            typeof payload.username !== "string" ||
+            typeof payload.jti !== "string" ||
             typeof payload.exp !== "number" ||
             payload.exp <= Math.floor(Date.now() / 1000) ||
-            !Object.values(UserRole).includes(payload.role)
+            !parseEnumValue(payload.role, Object.values(UserRole))
         ) {
             return null;
         }
@@ -57,7 +67,7 @@ const verify = (token: string, expectedType: TokenType): TokenPayload | null => 
     }
 };
 
-const payloadFor = (
+const buildPayload = (
     user: AuthenticatedUser,
     typ: TokenType,
     ttl: number,
@@ -75,42 +85,44 @@ const payloadFor = (
     };
 };
 
+export interface IssuedTokens {
+    accessToken: string;
+    refreshToken: string;
+    tokenType: "Bearer";
+    expiresIn: number;
+    refreshExpiresIn: number;
+    refreshJti: string;
+    refreshExpiresAt: Date;
+}
+
+export const authenticatedUserFromPayload = (payload: TokenPayload): AuthenticatedUser | null => {
+    const id = Number(payload.sub);
+    if (!Number.isSafeInteger(id) || id <= 0) return null;
+    return { id, email: payload.email, username: payload.username, role: payload.role };
+};
+
 export const createAccessToken = (user: AuthenticatedUser): string =>
-    sign(payloadFor(user, "access", ACCESS_TTL_SECONDS), "access");
+    sign(buildPayload(user, "access", ACCESS_TTL_SECONDS), "access");
+
+export const createTokenPair = (user: AuthenticatedUser): IssuedTokens => {
+    const accessPayload = buildPayload(user, "access", ACCESS_TTL_SECONDS);
+    const refreshPayload = buildPayload(user, "refresh", REFRESH_TTL_SECONDS);
+
+    return {
+        accessToken: sign(accessPayload, "access"),
+        refreshToken: sign(refreshPayload, "refresh"),
+        tokenType: "Bearer",
+        expiresIn: ACCESS_TTL_SECONDS,
+        refreshExpiresIn: REFRESH_TTL_SECONDS,
+        refreshJti: refreshPayload.jti,
+        refreshExpiresAt: new Date(refreshPayload.exp * 1000),
+    };
+};
 
 export const verifyAccessToken = (token: string): AuthenticatedUser | null => {
     const payload = verify(token, "access");
-    if (!payload) return null;
-    const id = Number(payload.sub);
-    if (
-        !Number.isSafeInteger(id) ||
-        id <= 0 ||
-        typeof payload.email !== "string" ||
-        typeof payload.username !== "string"
-    ) {
-        return null;
-    }
-    return { id, email: payload.email, username: payload.username, role: payload.role };
+    return payload ? authenticatedUserFromPayload(payload) : null;
 };
 
-export const createTokenPair = (user: AuthenticatedUser) => ({
-    accessToken: createAccessToken(user),
-    refreshToken: sign(payloadFor(user, "refresh", REFRESH_TTL_SECONDS), "refresh"),
-    tokenType: "Bearer" as const,
-    expiresIn: ACCESS_TTL_SECONDS,
-});
-
-export const verifyRefreshToken = (token: string): Omit<User, "password"> | null => {
-    const payload = verify(token, "refresh");
-    if (!payload) return null;
-    const id = Number(payload.sub);
-    if (
-        !Number.isSafeInteger(id) ||
-        id <= 0 ||
-        typeof payload.email !== "string" ||
-        typeof payload.username !== "string"
-    ) {
-        return null;
-    }
-    return { id, email: payload.email, username: payload.username, role: payload.role };
-};
+export const verifyRefreshTokenPayload = (token: string): TokenPayload | null =>
+    verify(token, "refresh");

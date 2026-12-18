@@ -1,121 +1,79 @@
+import type { ApplicantProfileInput } from "../dto/applicantprofile";
+import { isFutureDate, normalizeDateOnly } from "../../common/validation/dates";
+import { parseRecord } from "../../common/validation/parseobject";
 
-import { ApplicantProfileInput } from "../dto/applicantprofile";
+type ProfilePatch = Partial<ApplicantProfileInput>;
 
-const optionalFields = [
-    "phoneNumber",
-    "addressLine1",
-    "addressLine2",
-    "city",
-    "state",
-    "postalCode",
-    "country",
-] as const;
+const textLimits = {
+    phoneNumber: 30,
+    addressLine1: 255,
+    addressLine2: 255,
+    city: 100,
+    state: 100,
+    postalCode: 30,
+    country: 100,
+} as const;
+
+const textFields = Object.keys(textLimits) as Array<keyof typeof textLimits>;
 
 const allowedFields = new Set<string>([
     "firstName",
     "lastName",
     "dateOfBirth",
-    ...optionalFields,
+    ...textFields,
 ]);
 
-export const parseProfile = (
-    body: unknown
-): ApplicantProfileInput | null => {
+export const parseProfile = (body: unknown): ProfilePatch | null => {
+    const data = parseRecord(body);
+    if (!data) return null;
+    const keys = Object.keys(data);
 
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
+    if (keys.length === 0 || keys.some((key) => !allowedFields.has(key))) {
         return null;
     }
 
-    const data = body as Record<string, unknown>;
+    const patch: ProfilePatch = {};
 
-   
-    if (Object.keys(data).some((key) => !allowedFields.has(key))) {
-        return null;
-    }
+    for (const field of ["firstName", "lastName"] as const) {
+        if (!(field in data)) continue;
 
-
-    if (
-        typeof data.firstName !== "string" ||
-        !data.firstName.trim() ||
-        data.firstName.trim().length > 100
-    ) {
-        return null;
-    }
-
-
-    if (
-        typeof data.lastName !== "string" ||
-        !data.lastName.trim() ||
-        data.lastName.trim().length > 100
-    ) {
-        return null;
-    }
-
-  
-    let dateOfBirth: string | null = null;
-
-    if (
-        data.dateOfBirth !== undefined &&
-        data.dateOfBirth !== null &&
-        data.dateOfBirth !== ""
-    ) {
-        if (
-            typeof data.dateOfBirth !== "string" ||
-            !/^\d{2}-\d{2}-\d{4}$/.test(data.dateOfBirth)
-        ) {
-            return null;
-        }
-
-        const day = Number(data.dateOfBirth.slice(0, 2));
-        const month = Number(data.dateOfBirth.slice(3, 5));
-        const year = Number(data.dateOfBirth.slice(6, 10));
-
-        const parsedDate = new Date(
-            Date.UTC(year, month - 1, day)
-        );
-
-        const isValidDate =
-            parsedDate.getUTCFullYear() === year &&
-            parsedDate.getUTCMonth() === month - 1 &&
-            parsedDate.getUTCDate() === day &&
-            parsedDate <= new Date();
-
-        if (!isValidDate) {
-            return null;
-        }
-
-        
-        dateOfBirth = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    }
-
-    const parsed: ApplicantProfileInput = {
-        firstName: data.firstName.trim(),
-        lastName: data.lastName.trim(),
-        dateOfBirth,
-        phoneNumber: null,
-        addressLine1: null,
-        addressLine2: null,
-        city: null,
-        state: null,
-        postalCode: null,
-        country: null,
-    };
-
-
-    for (const field of optionalFields) {
         const value = data[field];
+        if (typeof value !== "string") return null;
 
-        if (value === undefined || value === null || value === "") {
+        const trimmed = value.trim();
+        if (!trimmed || trimmed.length > 100) return null;
+
+        patch[field] = trimmed;
+    }
+
+    if ("dateOfBirth" in data) {
+        const value = data.dateOfBirth;
+        if (value === null || value === "") {
+            patch.dateOfBirth = null;
+        } else if (typeof value !== "string") {
+            return null;
+        } else {
+            const iso = normalizeDateOnly(value);
+            if (!iso || isFutureDate(iso)) return null;
+            patch.dateOfBirth = iso;
+        }
+    }
+
+    for (const field of textFields) {
+        if (!(field in data)) continue;
+
+        const value = data[field];
+        if (value === null || value === "") {
+            patch[field] = null;
             continue;
         }
+        if (typeof value !== "string") return null;
 
-        if (typeof value !== "string" || value.trim().length > 255) {
-            return null;
-        }
+        const trimmed = value.trim();
+        if (trimmed.length > textLimits[field]) return null;
 
-        parsed[field] = value.trim();
+        patch[field] = trimmed || null;
     }
 
-    return parsed;
+    return patch;
 };
-

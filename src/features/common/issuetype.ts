@@ -5,4 +5,5 @@ export enum IssueType {
     DATE_MISMATCH = "date_mismatch",
     IDENTIFIER_MISMATCH = "identifier_mismatch",
     UNREADABLE_DOCUMENT = "unreadable_document",
+    UNCONFIRMED_EXTRACTION = "unconfirmed_extraction",
 }

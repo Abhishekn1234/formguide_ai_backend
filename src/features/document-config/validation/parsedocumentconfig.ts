@@ -5,17 +5,8 @@ import type {
     DocumentRequirementUpdateInput,
 } from "../dto/documentconfig";
 import { parsePositiveId } from "../../common/validation/parsepositiveid";
-
-const toRecord = (value: unknown): Record<string, unknown> | null => {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    return value as Record<string, unknown>;
-};
-
-const parseText = (value: unknown, maxLength: number): string | null => {
-    if (typeof value !== "string") return null;
-    const text = value.trim();
-    return text && text.length <= maxLength ? text : null;
-};
+import { parseRecord } from "../../common/validation/parseobject";
+import { parseTrimmedText as parseText } from "../../common/validation/parsetext";
 
 const toSlug = (name: string): string =>
     name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -25,7 +16,7 @@ const isSlug = (slug: string): boolean => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug
 export const parseDocumentCategoryCreate = (
     body: unknown,
 ): DocumentCategoryCreateInput | null => {
-    const data = toRecord(body);
+    const data = parseRecord(body);
     if (!data || Object.keys(data).some((key) => !["name", "slug", "description"].includes(key))) return null;
 
     const name = parseText(data.name, 150);
@@ -43,7 +34,7 @@ export const parseDocumentCategoryCreate = (
 export const parseDocumentCategoryUpdate = (
     body: unknown,
 ): DocumentCategoryUpdateInput | null => {
-    const data = toRecord(body);
+    const data = parseRecord(body);
     const allowedFields = ["name", "slug", "description", "isActive"];
     if (
         !data || Object.keys(data).length === 0 ||
@@ -83,7 +74,7 @@ const parseMimeTypes = (value: unknown): string[] | null => {
 export const parseDocumentRequirementCreate = (
     body: unknown,
 ): DocumentRequirementCreateInput | null => {
-    const data = toRecord(body);
+    const data = parseRecord(body);
     const allowedFields = [
         "documentCategoryId", "title", "instructions", "isRequired",
         "acceptedMimeTypes", "maxFileSizeMb", "sortOrder",
@@ -115,7 +106,7 @@ export const parseDocumentRequirementCreate = (
 export const parseDocumentRequirementUpdate = (
     body: unknown,
 ): DocumentRequirementUpdateInput | null => {
-    const data = toRecord(body);
+    const data = parseRecord(body);
     const allowedFields = [
         "documentCategoryId", "title", "instructions", "isRequired",
         "acceptedMimeTypes", "maxFileSizeMb", "sortOrder",

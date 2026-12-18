@@ -4,23 +4,8 @@ import type {
     ChecklistItemInput,
     ChecklistItemUpdateInput,
 } from "../dto/applicationtype";
-
-const recordOf = (value: unknown): Record<string, unknown> | null => {
-    if (value === null || typeof value !== "object" || Array.isArray(value)) {
-        return null;
-    }
-
-    return value as Record<string, unknown>;
-};
-
-const parseText = (value: unknown, maxLength: number): string | null => {
-    if (typeof value !== "string") {
-        return null;
-    }
-
-    const text = value.trim();
-    return text.length > 0 && text.length <= maxLength ? text : null;
-};
+import { parseRecord } from "../../common/validation/parseobject";
+import { parseTrimmedText as parseText } from "../../common/validation/parsetext";
 
 const isValidSlug = (slug: string): boolean =>
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
@@ -30,7 +15,7 @@ export { parsePositiveId } from "../../common/validation/parsepositiveid";
 export const parseApplicationTypeCreate = (
     body: unknown,
 ): ApplicationTypeCreateInput | null => {
-    const data = recordOf(body);
+    const data = parseRecord(body);
     const allowedFields = ["name", "slug", "description"];
 
     if (!data || Object.keys(data).some((key) => !allowedFields.includes(key))) {
@@ -62,7 +47,7 @@ export const parseApplicationTypeCreate = (
 export const parseApplicationTypeUpdate = (
     body: unknown,
 ): ApplicationTypeUpdateInput | null => {
-    const data = recordOf(body);
+    const data = parseRecord(body);
     const allowedFields = ["name", "slug", "description", "isActive"];
 
     if (
@@ -107,7 +92,7 @@ export const parseApplicationTypeUpdate = (
 };
 
 export const parseChecklistItemCreate = (body: unknown): ChecklistItemInput | null => {
-    const data = recordOf(body);
+    const data = parseRecord(body);
     const allowedFields = ["label", "description", "isRequired", "sortOrder"];
 
     if (!data || Object.keys(data).some((key) => !allowedFields.includes(key))) {
@@ -139,7 +124,7 @@ export const parseChecklistItemCreate = (body: unknown): ChecklistItemInput | nu
 export const parseChecklistItemUpdate = (
     body: unknown,
 ): ChecklistItemUpdateInput | null => {
-    const data = recordOf(body);
+    const data = parseRecord(body);
     const allowedFields = ["label", "description", "isRequired", "sortOrder"];
 
     if (

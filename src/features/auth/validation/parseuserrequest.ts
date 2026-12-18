@@ -1,5 +1,6 @@
 import type { UserLogin } from "../dto/userlogin";
 import type { UserRegister } from "../dto/userregister";
+import { parseRecord } from "../../common/validation/parseobject";
 import {
     validateEmail,
     validatePassword,
@@ -7,11 +8,8 @@ import {
 } from "./emailvalidation";
 
 export const parseLoginInput = (body: unknown): UserLogin | null => {
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-        return null;
-    }
-
-    const data = body as Record<string, unknown>;
+    const data = parseRecord(body);
+    if (!data) return null;
     if (typeof data.email !== "string" || typeof data.password !== "string") {
         return null;
     }
@@ -20,11 +18,8 @@ export const parseLoginInput = (body: unknown): UserLogin | null => {
 };
 
 export const parseRegisterInput = (body: unknown): UserRegister | null => {
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-        return null;
-    }
-
-    const data = body as Record<string, unknown>;
+    const data = parseRecord(body);
+    if (!data) return null;
     const username = typeof data.username === "string" ? data.username.trim() : "";
     const parseOptionalName = (value: unknown): string | null | undefined => {
         if (value === undefined) return undefined;
@@ -59,11 +54,10 @@ export const parseRegisterInput = (body: unknown): UserRegister | null => {
 };
 
 export const parseRefreshTokenInput = (body: unknown): string | null => {
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-        return null;
-    }
+    const data = parseRecord(body);
+    if (!data) return null;
 
-    const token = (body as Record<string, unknown>).refreshToken;
+    const token = data.refreshToken;
     return typeof token === "string" && token.trim() ? token.trim() : null;
 };
 
